@@ -49,22 +49,23 @@ def otsu_threshold(signature):
     return (k, crit)
 
 
+# def otsu_threshold(signature):
+#     (hist, bin_edges) = np.histogram(signature, bins=256, range=(0, 256))
+#     w = np.cumsum(hist) / np.sum(hist)
+#     i_hist = np.arange(256) * hist
+#     mue = np.cumsum(i_hist) / np.sum(hist)
+#     mue_N = np.sum(i_hist) / np.sum(hist)
+#     denom = w * (1 - w)
+#     crit = np.zeros(256)
+#     valid = denom > 0
+#     crit[valid] = (mue_N * w[valid] - mue[valid])**2 / denom[valid]
+#     k = np.argmax(crit)
+#     return (k, crit)
 
 
 def binarize_signature(signature, k):
     binarized = signature > k
     return binarized.astype(int)
-
-
-
-# Scale a signature to 0-1 using the mean of the black samples and the mean of the white samples
-# (separated by the Otsu threshold k), then cap the values to 0-1
-# def normalize_signature_means(signature, k):
-#     mean_black = np.mean(signature[signature <= k])
-#     mean_white = np.mean(signature[signature > k])
-#     normalized = (signature - mean_black) / (mean_white - mean_black)
-#     normalized = np.clip(normalized, 0, 1)
-#     return normalized
 
 
 
