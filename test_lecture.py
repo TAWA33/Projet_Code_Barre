@@ -13,16 +13,17 @@ from skimage.filters import threshold_otsu
 
 # Initialization
 U_MAX = 15
+DPI = 200
 codes = EAN13Codes(U_MAX)
 
 
 # Image and ray (2 clicks)
-img = sgn.load_image("./img/orange.jpg")
+img = sgn.load_image("./img/barcode0.jpg")
 img = sgn.convert_to_gray(img)
 
 plt.figure(1)
 plt.imshow(img, cmap='gray', vmin=0, vmax=255)
-plt.title("Grey-level image: click the 2 ends of the ray")
+plt.title("Image en niveaux de gris : cliquer sur les 2 extrémités du rayon")
 pts = plt.ginput(2, timeout=0)
 (x1, y1), (x2, y2) = pts
 
@@ -34,17 +35,17 @@ L = np.ceil(np.sqrt((x2 - x1)**2 + (y2 - y1)**2))
 plt.figure(2)
 plt.plot(signature)
 plt.ylim(0, 255)
-plt.title("First signature along the ray")
-plt.xlabel("Sample index")
-plt.ylabel("Intensity")
-plt.savefig('./figures/signature_1.png')
+plt.title("Première signature le long du rayon")
+plt.xlabel("Indice de l'échantillon")
+plt.ylabel("Intensité")
+plt.savefig('./figures/signature_1.png', dpi=DPI)
 
 plt.figure(3)
 plt.imshow(img, cmap='gray', vmin=0, vmax=255)
 plt.plot(x_s, y_s, 'r')
 plt.plot([x1, x2], [y1, y2], 'rx')
-plt.title("Initial ray")
-plt.savefig('./figures/rayon_initial.png')
+plt.title("Rayon initial")
+plt.savefig('./figures/rayon_initial.png', dpi=DPI)
 
 
 # Otsu threshold
@@ -55,11 +56,11 @@ print("Otsu threshold (skimage) :", threshold_otsu(signature))
 plt.figure(4)
 plt.plot(crit)
 plt.axvline(k, color='r', linestyle='--', label="k = " + str(k))
-plt.title("Otsu criterion")
-plt.xlabel("k (gray level)")
+plt.title("Critère d'Otsu")
+plt.xlabel("k (niveau de gris)")
 plt.ylabel("crit(k)")
 plt.legend()
-plt.savefig('./figures/otsu_criterion.png')
+plt.savefig('./figures/otsu_criterion.png', dpi=DPI)
 
 
 # Binarization and useful ray
@@ -75,22 +76,23 @@ else:
 
     plt.figure(5)
     plt.plot(binarized)
-    plt.axvline(i_first, color='r', linestyle='--', label="first black sample")
-    plt.axvline(i_last, color='g', linestyle='--', label="last black sample")
+    plt.axvline(i_first, color='r', linestyle='--', label="premier échantillon noir")
+    plt.axvline(i_last, color='g', linestyle='--', label="dernier échantillon noir")
     plt.ylim(-0.1, 1.1)
-    plt.title("Binarized signature (black = 0, white = 1)")
-    plt.xlabel("Sample index")
-    plt.ylabel("Value")
-    plt.legend()
-    plt.savefig('./figures/signature_binarized.png')
+    plt.title("Signature binarisée (noir = 0, blanc = 1)")
+    plt.xlabel("Indice de l'échantillon")
+    plt.ylabel("Valeur")
+    plt.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15), ncol=2)
+    plt.tight_layout()
+    plt.savefig('./figures/signature_binarized.png', dpi=DPI)
 
     plt.figure(6)
     plt.imshow(img, cmap='gray', vmin=0, vmax=255)
-    plt.plot(x_s, y_s, 'r', label="initial ray")
-    plt.plot([x1_useful, x2_useful], [y1_useful, y2_useful], 'g', label="useful ray")
-    plt.title("Initial ray and useful ray")
+    plt.plot(x_s, y_s, 'r', label="rayon initial")
+    plt.plot([x1_useful, x2_useful], [y1_useful, y2_useful], 'g', label="rayon utile")
+    plt.title("Rayon initial et rayon utile")
     plt.legend()
-    plt.savefig('./figures/useful_ray.png')
+    plt.savefig('./figures/useful_ray.png', dpi=DPI)
 
 
     # Second signature (along the useful ray, 95u samples)
@@ -110,12 +112,17 @@ else:
         plt.figure(7)
         plt.plot(binarized_2)
         for b in [3, 45, 50, 92]:
-            plt.axvline(b * u, color='r', linestyle='--')
+            if b == 3:
+                plt.axvline(b * u, color='r', linestyle='--', label="limites des zones de garde (3u, 45u, 50u, 92u)")
+            else:
+                plt.axvline(b * u, color='r', linestyle='--')
         plt.ylim(-0.1, 1.1)
-        plt.title("Second binarized signature (u = " + str(u) + ")")
-        plt.xlabel("Sample index")
-        plt.ylabel("Value")
-        plt.savefig('./figures/signature_2_binarized.png')
+        plt.title("Seconde signature binarisée (u = " + str(u) + ")")
+        plt.xlabel("Indice de l'échantillon")
+        plt.ylabel("Valeur")
+        plt.legend(loc='upper center', bbox_to_anchor=(0.5, -0.15))
+        plt.tight_layout()
+        plt.savefig('./figures/signature_2_binarized.png', dpi=DPI)
 
 
         # Edge count: a correct EAN-13 reading has exactly 58 edges
