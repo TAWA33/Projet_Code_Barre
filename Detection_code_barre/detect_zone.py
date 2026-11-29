@@ -152,7 +152,7 @@ max_compacity = 0.8 # Circle=1 / Square=0.78
 start_time = time.time()
 
 # Loading Image
-img_path = "./img/can.jpg"
+img_path = "./img/barcode0.jpg"
 I = plt.imread(img_path)
 
 # Transform RGB -> YCbCr
@@ -169,7 +169,8 @@ Cr = I_YCbCr[:, :, 2]
 D_bin = compute_D_bin(Y, sigma_g, sigma_t, seuil_D)
 valid_regions = compute_valid_regions(D_bin, min_compacity, max_compacity)
 
-print("--- %s seconds ---" % (time.time() - start_time))
+print("Time to detect bar codes: %s seconds" % (time.time() - start_time))
 
+print("Size img: ",Y.shape[0], " x ", Y.shape[1])
 plot_valid_regions_patches(I, valid_regions)
 
