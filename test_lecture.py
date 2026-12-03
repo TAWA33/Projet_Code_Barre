@@ -18,7 +18,7 @@ codes = EAN13Codes(U_MAX)
 
 
 # Image and ray (2 clicks)
-img = sgn.load_image("./img/barcode0.jpg")
+img = sgn.load_image("./img/jam_before_after.png")
 img = sgn.convert_to_gray(img)
 
 plt.figure(1)
