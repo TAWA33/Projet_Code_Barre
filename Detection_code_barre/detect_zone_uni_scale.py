@@ -101,7 +101,7 @@ def compute_D_bin(Y, sigma_g, sigma_t, seuil_D):
     D = consistency_D(Txx, Tyy, Txy)
     D_bin = D > seuil_D
 
-    #plot_channels([Y, D, D_bin], ["Y", "D", f"D > {seuil_D}"])
+    plot_channels([Y, D, D_bin], ["Y", "D", f"D > {seuil_D}"])
     return D_bin
 
 def compute_valid_regions(D_bin, min_compacity, max_compacity):
@@ -118,7 +118,7 @@ def compute_valid_regions(D_bin, min_compacity, max_compacity):
         if r.perimeter > 0:
             compacity = (4 * np.pi * r.area) / (r.perimeter ** 2)
             if (compacity < max_compacity) & (compacity > min_compacity):
-                if r.area > mean_area : #+ std_area:
+                if r.area > mean_area : # + std_area:
                     valid_regions.append(r)
 
     return valid_regions
@@ -152,7 +152,7 @@ max_compacity = 0.8 # Circle=1 / Square=0.78
 start_time = time.time()
 
 # Loading Image
-img_path = "./img/barcode0.jpg"
+img_path = "./img/orange.jpg"
 I = plt.imread(img_path)
 
 # Transform RGB -> YCbCr
