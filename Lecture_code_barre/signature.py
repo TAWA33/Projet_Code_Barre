@@ -49,18 +49,18 @@ def otsu_threshold(signature):
     return (k, crit)
 
 
-# def otsu_threshold(signature):
-#     (hist, bin_edges) = np.histogram(signature, bins=256, range=(0, 256))
-#     w = np.cumsum(hist) / np.sum(hist)
-#     i_hist = np.arange(256) * hist
-#     mue = np.cumsum(i_hist) / np.sum(hist)
-#     mue_N = np.sum(i_hist) / np.sum(hist)
-#     denom = w * (1 - w)
-#     crit = np.zeros(256)
-#     valid = denom > 0
-#     crit[valid] = (mue_N * w[valid] - mue[valid])**2 / denom[valid]
-#     k = np.argmax(crit)
-#     return (k, crit)
+def otsu_threshold_bis(signature):
+    (hist, bin_edges) = np.histogram(signature, bins=256, range=(0, 256))
+    w = np.cumsum(hist) / np.sum(hist)
+    i_hist = np.arange(256) * hist
+    mue = np.cumsum(i_hist) / np.sum(hist)
+    mue_N = np.sum(i_hist) / np.sum(hist)
+    denom = w * (1 - w)
+    crit = np.zeros(256)
+    valid = denom > 0
+    crit[valid] = (mue_N * w[valid] - mue[valid])**2 / denom[valid]
+    k = np.argmax(crit)
+    return (k, crit)
 
 
 def binarize_signature(signature, k):
