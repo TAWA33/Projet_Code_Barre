@@ -48,7 +48,7 @@ plt.savefig('./figures/rayon_initial.png')
 
 
 # Otsu threshold
-(k, crit) = sgn.otsu_threshold(signature)
+(k, crit) = sgn.otsu_threshold_bis(signature)
 print("Otsu threshold (ours) :", k)
 print("Otsu threshold (skimage) :", threshold_otsu(signature))
 
