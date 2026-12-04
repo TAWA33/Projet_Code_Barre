@@ -16,25 +16,8 @@ from skimage.filters import threshold_otsu
 U_MAX = 15
 codes = EAN13Codes(U_MAX)
 
-
-# Test ean13.py: compare a few rows with table A.2 of the PDF
-A = codes.families["A"]
-B = codes.families["B"]
-
-A_0 = np.array([1, 1, 1, 0, 0, 1, 0])   # BBBNNBN
-A_9 = np.array([1, 1, 1, 0, 1, 0, 0])   # BBBNBNN
-B_0 = np.array([1, 0, 1, 1, 0, 0, 0])   # BNBBNNN
-B_5 = np.array([1, 0, 0, 0, 1, 1, 0])   # BNNNBBN
-
-print("A-0 :", np.array_equal(A[0], A_0))
-print("A-9 :", np.array_equal(A[9], A_9))
-print("B-0 :", np.array_equal(B[0], B_0))
-print("B-5 :", np.array_equal(B[5], B_5))
-print("Shape for u = 3 :", codes.get_codes(3)["A"].shape)
-
-
 # Image and ray (2 clicks)
-img = plt.imread('./img/orange.jpg')
+img = plt.imread('./img/beef.jpg')
 img = sgn.convert_to_gray(img)
 
 plt.figure(1)
