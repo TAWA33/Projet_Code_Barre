@@ -1,9 +1,7 @@
 # -*- coding: utf-8 -*-
 
-# test_lecture.py
-# Scratch script to test the functions of the Lecture_code_barre package
+# Script to test the functions of the Lecture_code_barre package
 # Run from the root folder (Projet_Code_Barre)
-
 
 import numpy as np
 import matplotlib.pyplot as plt
@@ -12,9 +10,11 @@ import Lecture_code_barre.signature as sgn
 import Lecture_code_barre.decodage as decode
 from skimage.filters import threshold_otsu
 
+
 # Initialization
 U_MAX = 15
 codes = EAN13Codes(U_MAX)
+
 
 # Image and ray (2 clicks)
 img = sgn.load_image("./img/beef.jpg")
@@ -46,8 +46,6 @@ plt.plot([x1, x2], [y1, y2], 'rx')
 plt.title("Initial ray")
 plt.savefig('./figures/rayon_initial.png')
 
-plt.show()
-
 
 # Otsu threshold
 (k, crit) = sgn.otsu_threshold(signature)
@@ -63,15 +61,13 @@ plt.ylabel("crit(k)")
 plt.legend()
 plt.savefig('./figures/otsu_criterion.png')
 
-plt.show()
-
 
 # Binarization and useful ray
 binarized = sgn.binarize_signature(signature, k)
-
 result = sgn.find_useful_ray(binarized, x_s, y_s)
+
 if result is None:
-    print("No black sample on this ray")
+    print("Invalid reading: no black sample on this ray")
 else:
     (x1_useful, y1_useful, x2_useful, y2_useful, i_first, i_last) = result
     print("First black sample :", i_first, " Last black sample :", i_last)
@@ -96,42 +92,60 @@ else:
     plt.legend()
     plt.savefig('./figures/useful_ray.png')
 
+
+    # Second signature (along the useful ray, 95u samples)
+    u = sgn.compute_u(x1_useful, y1_useful, x2_useful, y2_useful)
+
+    if u is None:
+        print("Invalid reading: barcode too small (useful ray < 95 px)")
+    else:
+        L_2 = 95 * u
+        (x_s2, y_s2, signature_2) = sgn.signature_extraction(img, x1_useful, y1_useful, x2_useful, y2_useful, L_2)
+        binarized_2 = sgn.binarize_signature(signature_2, k)
+
+        print("u =", u, " L_2 =", L_2)
+        print("Length of the second signature :", len(binarized_2))
+        print("First and last values :", binarized_2[0], binarized_2[-1])
+
+        plt.figure(7)
+        plt.plot(binarized_2)
+        for b in [3, 45, 50, 92]:
+            plt.axvline(b * u, color='r', linestyle='--')
+        plt.ylim(-0.1, 1.1)
+        plt.title("Second binarized signature (u = " + str(u) + ")")
+        plt.xlabel("Sample index")
+        plt.ylabel("Value")
+        plt.savefig('./figures/signature_2_binarized.png')
+
+
+        # Edge count: a correct EAN-13 reading has exactly 58 edges
+        edges = decode.count_edges(binarized_2)
+        print("Edges :", edges)
+
+        if edges != 58:
+            print("Invalid reading: wrong number of edges")
+        else:
+            # Decoding the 12 digits
+            s_p = decode.extract_partial_signature(binarized_2, u)
+            (digits, families, scores) = decode.decode_digits(s_p, codes, u)
+            print("Digits :", digits)
+            print("Families :", families)
+            print("Scores :", scores)
+
+            # First digit and control key
+            first_digit = decode.decode_first_digit(families, codes.first_digit)
+
+            if first_digit is None:
+                print("Invalid reading: A/B sequence not in ean13 first-digit table")
+            else:
+                print("First digit =", first_digit)
+                all_digits = np.insert(digits, 0, first_digit)
+                control_key = decode.check_control_key(all_digits)
+                code_str = "".join(str(d) for d in all_digits)
+
+                if control_key:
+                    print("Barcode :", code_str, "--> valid")
+                else:
+                    print("Barcode :", code_str, "--> invalid (control key)")
+
 plt.show()
-
-
-# Second signature (along the useful ray, 95u samples)
-u = sgn.compute_u(x1_useful, y1_useful, x2_useful, y2_useful)
-if u is None:
-    print("Barcode too small (useful ray < 95 px)")
-else:
-    L_2 = 95 * u
-    (x_s2, y_s2, signature_2) = sgn.signature_extraction(img, x1_useful, y1_useful, x2_useful, y2_useful, L_2)
-    binarized_2 = sgn.binarize_signature(signature_2, k)
-
-    print("u =", u, " L_2 =", L_2)
-    print("Length of the second signature :", len(binarized_2))
-    print("First and last values :", binarized_2[0], binarized_2[-1])
-
-    plt.figure(7)
-    plt.plot(binarized_2)
-    for b in [3, 45, 50, 92]:
-        plt.axvline(b * u, color='r', linestyle='--')
-    plt.ylim(-0.1, 1.1)
-    plt.title("Second binarized signature (u = " + str(u) + ")")
-    plt.xlabel("Sample index")
-    plt.ylabel("Value")
-    plt.savefig('./figures/signature_2_binarized.png')
-
-plt.show()
-
-
-# Extraction of the partial signature in preparation for decoding
-s_p = decode.extract_partial_signature(binarized_2, u)
-print(s_p.shape)
-
-# Decoding the barcode
-codes = EAN13Codes(U_MAX)
-(digits, families, scores) = decode.decode_digits(s_p, codes, u)
-print("Digits :", digits)
-print("Families :", families)
-print("Scores :", scores)
