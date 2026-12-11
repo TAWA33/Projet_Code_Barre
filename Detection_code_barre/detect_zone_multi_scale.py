@@ -135,7 +135,7 @@ def tensor_orientation(region, T):
 
 
 def multiscale_detection(Y, sigma_g=3.0, sigma_t_factor=10.0, seuil_D=0.6, min_compacity=0.5, max_compacity=0.8,
-                         min_area_ratio=0.001, min_elongation=2.0, min_size=300, sigma_noise=(0.7, 0.7), margin=5, plot=False):
+                         min_area_ratio=0.001, min_elongation=2.0, min_size=300, sigma_noise=(1, 1), margin=5, plot=False):
     
     pyr = build_pyramid(Y, min_size, sigma_noise)
     n = len(pyr)
@@ -205,22 +205,21 @@ def plot_detections(img, detections):
     plt.axis("off")
     plt.show()
 
+sigma_g = 3.0
+sigma_t_factor = 10.0
+seuil_D = 0.6
+min_compacity = 0.5
+max_compacity = 0.8
+min_area_ratio = 0.001
+min_elongation = 2.0
+min_size = 300
+sigma_noise = (1.5, 1.5)
+margin = 5
 
 if __name__ == "__main__":
-    sigma_g = 3.0
-    sigma_t_factor = 10.0
-    seuil_D = 0.6
-    min_compacity = 0.5
-    max_compacity = 0.8
-    min_area_ratio = 0.001
-    min_elongation = 2.0
-    min_size = 300
-    sigma_noise = (0.7, 0.7)
-    margin = 5
-
     start_time = time.time()
 
-    img_path = "./img/orange.jpg"
+    img_path = "./img/can.jpg"
     I = plt.imread(img_path)
     if I.ndim == 3:
         Y = sk.color.rgb2ycbcr(I[:, :, :3])[:, :, 0]
