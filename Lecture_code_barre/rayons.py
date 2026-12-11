@@ -16,3 +16,19 @@ def gauche_droite(img, length):
     x2 = np.clip(xc + dx, 0, w - 1)
     y2 = np.clip(yc + dy, 0, h - 1)
     return (x1, y1, x2, y2)
+
+
+def random_ray_in_zone(img, zone, delta_theta, length_factor):
+    cy, cx = zone["centroid"]
+    theta = zone["theta"]
+    length = zone["length"]
+    width = zone["width"]
+    h, w = img.shape
+    d = random.uniform(-width//2, width//2)
+    x_c = cx + d * np.cos(theta + np.pi / 2)
+    y_c = cy + d * np.sin(theta + np.pi / 2)
+    epsilon = random.uniform(-delta_theta, delta_theta)
+    alpha = theta + epsilon
+    length = length_factor * max(length, width)
+    x1 = x_c - (length//2) * np.cos(alpha)
+    
