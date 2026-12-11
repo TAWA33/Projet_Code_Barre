@@ -230,7 +230,7 @@ if __name__ == "__main__":
     detections, pyr = multiscale_detection(Y, sigma_g, sigma_t_factor, seuil_D,
                                            min_compacity, max_compacity, 
                                            min_area_ratio, min_elongation, min_size,
-                                           sigma_noise, margin, plot=True)
+                                           sigma_noise, margin, plot=False)
 
     dt = time.time() - start_time
     print(f"Pyramide  : {[p.shape[:2] for p in pyr]}")
