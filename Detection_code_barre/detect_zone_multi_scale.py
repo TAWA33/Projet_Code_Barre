@@ -9,6 +9,12 @@ from scipy import signal
 import cv2
 import time
 
+from Detection_code_barre.convolution import warmup_conv_sep, conv_sep, gauss_1d, dgauss_1d
+
+import Lecture_code_barre.signature as sgn
+import Lecture_code_barre.decodage as decode
+import Lecture_code_barre.rayons as ray
+
 
 def plot_channels(channels, titles=None, res_factor=1):
     n = len(channels)
@@ -25,13 +31,8 @@ def plot_channels(channels, titles=None, res_factor=1):
 
 
 def div2_img(img, sigma_noise):
-    sigma_x, sigma_y = sigma_noise
-    x = np.arange(floor(-3 * sigma_x), floor(3 * sigma_x) + 1)
-    y = np.arange(floor(-3 * sigma_y), floor(3 * sigma_y) + 1)
-    X, Y = np.meshgrid(x, y)
-    H = np.exp(-(X**2 / (2 * sigma_x**2) + Y**2 / (2 * sigma_y**2)))
-    H /= H.sum()
-    return signal.convolve2d(img, H, mode='same')[::2, ::2]
+    gx, gy = gauss_1d(sigma_noise[0]), gauss_1d(sigma_noise[1])
+    return conv_sep(img, gx / gx.sum(), gy / gy.sum())[::2, ::2]
 
 
 def build_pyramid(Y, min_size=300, sigma_noise=(0.7, 0.7)):
@@ -60,19 +61,17 @@ def G_2D(sigma):
 
 
 def compute_gradI(Y, sigma_g):
-    I_x = signal.fftconvolve(Y, G_x_prime(sigma_g), mode='same')
-    I_y = signal.fftconvolve(Y, G_y_prime(sigma_g), mode='same')
+    g, d = gauss_1d(sigma_g), dgauss_1d(sigma_g)
+    I_x = conv_sep(Y, d, g)
+    I_y = conv_sep(Y, g, d)
     norm = np.sqrt(I_x**2 + I_y**2)
     eps = 1e-8
     return I_x / (norm + eps), I_y / (norm + eps)
 
 
 def compute_T(Ix_n, Iy_n, sigma_t):
-    g = G_2D(sigma_t)
-    Txx = signal.fftconvolve(Ix_n * Ix_n, g, mode='same')
-    Tyy = signal.fftconvolve(Iy_n * Iy_n, g, mode='same')
-    Txy = signal.fftconvolve(Ix_n * Iy_n, g, mode='same')
-    return Txx, Txy, Tyy
+    g = gauss_1d(sigma_t)
+    return (conv_sep(Ix_n * Ix_n, g, g), conv_sep(Ix_n * Iy_n, g, g), conv_sep(Iy_n * Iy_n, g, g))
 
 
 def consistency_D(Txx, Tyy, Txy, eps=1e-8):
@@ -133,11 +132,60 @@ def tensor_orientation(region, T):
     c = Tyy[rows, cols].mean()
     return 0.5 * np.arctan2(2 * b, a - c)
 
+def try_decode_zone(img_gray, zone, codes, max_tries=100, delta_theta=0.35):
+    img = img_gray.astype(np.float64)
+    if img.max() <= 1.0:
+        img = img * 255.0
+
+    for _ in range(max_tries):
+        x1, y1, x2, y2 = ray.random_ray_in_zone(img, zone, delta_theta)
+
+        L = np.ceil(np.sqrt((x2 - x1) ** 2 + (y2 - y1) ** 2))
+        if L < 95:
+            continue
+
+        x_s, y_s, signature = sgn.signature_extraction(img, x1, y1, x2, y2, L)
+
+        k, _ = sgn.otsu_threshold_bis(signature)
+        binarized = sgn.binarize_signature(signature, k)
+
+        result = sgn.find_useful_ray(binarized, x_s, y_s)
+        if result is None:
+            continue
+        x1u, y1u, x2u, y2u, _, _ = result
+
+        u = sgn.compute_u(x1u, y1u, x2u, y2u)
+        if u is None:
+            continue
+
+        L2 = 95 * u
+        _, _, sig2 = sgn.signature_extraction(img, x1u, y1u, x2u, y2u, L2)
+        bin2 = sgn.binarize_signature(sig2, k)
+
+        if decode.count_edges(bin2) != 58:
+            continue
+
+        s_p = decode.extract_partial_signature(bin2, u)
+        digits, families, scores = decode.decode_digits(s_p, codes, u)
+        first_digit = decode.decode_first_digit(families, codes.first_digit)
+        if first_digit is None:
+            continue
+        all_digits = np.insert(digits, 0, first_digit)
+        if decode.check_control_key(all_digits):
+            return "".join(str(d) for d in all_digits)
+
+    return None
+
 
 def multiscale_detection(Y, sigma_g=3.0, sigma_t_factor=10.0, seuil_D=0.6, min_compacity=0.5, max_compacity=0.8,
-                         min_area_ratio=0.001, min_elongation=2.0, min_size=300, sigma_noise=(1, 1), margin=5, plot=False):
-    
+                         min_area_ratio=0.001, min_elongation=2.0, min_size=300, sigma_noise=(1, 1), margin=5, 
+                         codes=None, max_decode_tries=150, plot=False):
+
+    warmup_conv_sep() 
+    t_start = time.perf_counter()
+    t_read = 0.0
     pyr = build_pyramid(Y, min_size, sigma_noise)
+    print(f"TIME PYRAMID: {time.perf_counter() - t_start} s")
     n = len(pyr)
     detections = []
     mask_u8 = None
@@ -164,24 +212,33 @@ def multiscale_detection(Y, sigma_g=3.0, sigma_t_factor=10.0, seuil_D=0.6, min_c
         for r in regions:
             r0, c0, r1, c1 = r.bbox
             cy, cx = r.centroid
-            detections.append({
+            det = {
                 "level": k,
                 "bbox": (r0 * sy, c0 * sx, r1 * sy, c1 * sx),
                 "centroid": (cy * sy, cx * sx),
                 "theta": tensor_orientation(r, T),
                 "length": max(r.axis_major_length, r.axis_minor_length) * sx,
-                "width":  min(r.axis_major_length, r.axis_minor_length) * sy,
-            })
-            draw_oriented_rect(mask_u8, r, margin=margin)
+                "width":  min(r.axis_major_length, r.axis_minor_length) * sy }
+            
+            decoded = None
+            if codes is not None:
+                t0 = time.perf_counter()
+                decoded = try_decode_zone(Y, det, codes, max_tries=max_decode_tries)
+                t_read += time.perf_counter() - t0
+            det["decoded"] = decoded
+            detections.append(det)
+            if decoded is not None or codes is None:
+                draw_oriented_rect(mask_u8, r, margin=margin)
 
-        if plot:
-            print(f"  niveau {k} ({Yk.shape[1]}x{Yk.shape[0]}) : "
-                  f"{len(regions)} région(s)")
+            if plot:
+                print(f"  niveau {k} ({Yk.shape[1]}x{Yk.shape[0]}) : "
+                    f"{len(regions)} région(s)")
+    t_total = time.perf_counter() - t_start
+    times = {"detection": t_total - t_read, "lecture": t_read, "total": t_total}
+    return detections, pyr, times
 
-    return detections, pyr
 
-
-def plot_detections(img, detections):
+def plot_detections(img, detections, save_path):
     cmap = plt.get_cmap("tab10")
     plt.figure(figsize=(10, 8))
     plt.imshow(img, cmap="gray" if img.ndim == 2 else None)
@@ -189,8 +246,12 @@ def plot_detections(img, detections):
     for det in detections:
         col = cmap(det["level"] % 10)
         r0, c0, r1, c1 = det["bbox"]
-        ax.add_patch(patches.Rectangle((c0, r0), c1 - c0, r1 - r0, linewidth=2,
-                                       edgecolor=col, facecolor="none", label=f"niveau {det['level']}"))
+        label = f"niv.{det['level']}"
+        if det.get("decoded"):
+            label += f" — {det['decoded']}"
+        ax.add_patch(patches.Rectangle(
+            (c0, r0), c1 - c0, r1 - r0,
+            linewidth=2, edgecolor=col, facecolor="none", label=label))
         cy, cx = det["centroid"]
         ax.plot(cx, cy, "+", color=col, markersize=12, markeredgewidth=2)
         L = det["length"] / 2
@@ -201,9 +262,14 @@ def plot_detections(img, detections):
     uniq = dict(zip(l, h))
     if uniq:
         ax.legend(uniq.values(), uniq.keys(), loc="upper right")
-    plt.title(f"{len(detections)} région(s) détectée(s)")
+    n_ok = sum(d["decoded"] is not None for d in detections)
+    plt.title(f"{n_ok} code(s)-barres décodé(s) sur {len(detections)} zone(s)")
     plt.axis("off")
-    plt.show()
+    if save_path is not None:
+        plt.savefig(save_path, dpi=110)
+        plt.close()
+    else:
+        plt.show()
 
 sigma_g = 3.0
 sigma_t_factor = 10.0
@@ -211,35 +277,35 @@ seuil_D = 0.6
 min_compacity = 0.5
 max_compacity = 0.8
 min_area_ratio = 0.001
-min_elongation = 2.0
+min_elongation = 1.0
 min_size = 300
-sigma_noise = (1.5, 1.5)
+sigma_noise = (0.2, 0.2)
 margin = 5
 
-if __name__ == "__main__":
-    start_time = time.time()
+# if __name__ == "__main__":
+#     start_time = time.time()
 
-    img_path = "./img/can.jpg"
-    I = plt.imread(img_path)
-    if I.ndim == 3:
-        Y = sk.color.rgb2ycbcr(I[:, :, :3])[:, :, 0]
-    else:
-        Y = I.astype(np.float64)
+#     img_path = "./img/can.jpg"
+#     I = plt.imread(img_path)
+#     if I.ndim == 3:
+#         Y = sk.color.rgb2ycbcr(I[:, :, :3])[:, :, 0]
+#     else:
+#         Y = I.astype(np.float64)
 
-    detections, pyr = multiscale_detection(Y, sigma_g, sigma_t_factor, seuil_D,
-                                           min_compacity, max_compacity, 
-                                           min_area_ratio, min_elongation, min_size,
-                                           sigma_noise, margin, plot=False)
+#     detections, pyr = multiscale_detection(Y, sigma_g, sigma_t_factor, seuil_D,
+#                                            min_compacity, max_compacity, 
+#                                            min_area_ratio, min_elongation, min_size,
+#                                            sigma_noise, margin, max_decode_tries=100, plot=False)
 
-    dt = time.time() - start_time
-    print(f"Pyramide  : {[p.shape[:2] for p in pyr]}")
-    print(f"Image     : {Y.shape[1]} x {Y.shape[0]}")
-    print(f"Temps     : {dt:.2f} s")
-    print(f"{len(detections)} région(s) détectée(s) :")
-    for d in detections:
-        cy, cx = d["centroid"]
-        print(f"  niveau {d['level']} | centre=({cx:.0f},{cy:.0f}) "
-              f"| angle={np.rad2deg(d['theta']):.1f}° "
-              f"| longueur={d['length']:.0f}px")
+#     dt = time.time() - start_time
+#     print(f"Pyramide  : {[p.shape[:2] for p in pyr]}")
+#     print(f"Image     : {Y.shape[1]} x {Y.shape[0]}")
+#     print(f"Temps     : {dt:.2f} s")
+#     print(f"{len(detections)} région(s) détectée(s) :")
+#     for d in detections:
+#         cy, cx = d["centroid"]
+#         print(f"  niveau {d['level']} | centre=({cx:.0f},{cy:.0f}) "
+#               f"| angle={np.rad2deg(d['theta']):.1f}° "
+#               f"| longueur={d['length']:.0f}px")
 
-    plot_detections(I, detections)
+#     plot_detections(I, detections)
