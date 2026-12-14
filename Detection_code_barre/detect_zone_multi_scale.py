@@ -279,7 +279,7 @@ max_compacity = 0.8
 min_area_ratio = 0.001
 min_elongation = 1.0
 min_size = 300
-sigma_noise = (0.2, 0.2)
+sigma_noise = (0.3, 0.3)
 margin = 5
 
 # if __name__ == "__main__":

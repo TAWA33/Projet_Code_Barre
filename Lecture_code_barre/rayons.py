@@ -25,7 +25,7 @@ def random_ray_in_zone(img, zone, delta_theta):
     length = zone["length"]
     width = zone["width"]
     h, w = img.shape
-    d = random.uniform(-width//2, width / 2)
+    d = random.uniform(-width / 2, width / 2)
     x_c = cx + d * np.cos(theta + np.pi / 2)
     y_c = cy + d * np.sin(theta + np.pi / 2)
     epsilon = random.uniform(-delta_theta, delta_theta)

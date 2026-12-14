@@ -34,7 +34,7 @@ def pipeline(selected_path, save_path=None):
 	detections, pyr, times = multiscale_detection(Y, sigma_g, sigma_t_factor, seuil_D,
 												min_compacity, max_compacity, 
 												min_area_ratio, min_elongation, min_size,
-												sigma_noise, margin, codes=codes, max_decode_tries=100, plot=False)
+												sigma_noise, margin, codes=codes, max_decode_tries=500, plot=False)
 
 	print_results(Y, detections, pyr, times)
 	plot_detections(I, detections, save_path=save_path)
